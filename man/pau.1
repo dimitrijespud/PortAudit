@@ -1,0 +1,145 @@
+.TH PAU 1 "December 2026" "PortAudit 1.0.0" "User Commands"
+.SH NAME
+pau, portaudit \- zero-dependency Linux CLI for effective port exposure (sockets x firewall) and baseline drift detection
+.SH SYNOPSIS
+.B pau
+[\fIscan\fR] [\fB\-\-tcp\fR] [\fB\-\-udp\fR] [\fB\-\-no-loopback\fR] [\fB\-\-no-multicast\fR] [\fB\-\-json\fR]
+.br
+.B pau exposed
+[\fB\-\-tcp\fR] [\fB\-\-udp\fR] [\fB\-\-json\fR]
+.br
+.B pau firewall
+[\fB\-\-json\fR]
+.br
+.B pau snapshot
+[\fB\-\-label\fR \fINAME\fR] [\fB\-\-data-dir\fR \fIDIR\fR] [\fB\-\-json\fR]
+.br
+.B pau diff
+[\fB\-\-baseline\fR \fIFILE\fR] [\fB\-\-data-dir\fR \fIDIR\fR] [\fB\-\-json\fR]
+.br
+.B pau
+[\fB\-V\fR | \fB\-\-version\fR] [\fB\-h\fR | \fB\-\-help\fR]
+.SH DESCRIPTION
+.B pau
+(alias
+.BR portaudit )
+cross-references listening TCP/UDP sockets from \fBss -tulpnH\fR (enriched with \fB/proc/<pid>\fR user, \fBsystemd\fR unit, and bind-scope classification) against active \fBufw\fR, \fBfirewalld\fR, or \fBnftables\fR rules to determine the real, effective network exposure of every port.
+It also saves JSON baseline snapshots and reports newly opened, escalated, removed, or firewall-drifted ports.
+.SH COMMANDS
+.TP
+.B scan
+Display firewall summary, all listening sockets with computed effective exposure (\fBEXPOSED\fR, \fBRESTRICTED\fR, \fBBLOCKED\fR, \fBLOCAL\fR, \fBMULTICAST\fR, or \fBUNKNOWN\fR), and risk diagnoses. This is the default command.
+.TP
+.B exposed
+Show only sockets that are network-exposed, CIDR-restricted, or unverified due to firewall permissions.
+.TP
+.B firewall
+Display detected firewall backend, status, default incoming policy, and parsed incoming rules.
+.TP
+.B snapshot
+Save the current sockets and firewall state to a timestamped JSON baseline in \fB~/.local/share/portaudit/baselines/\fR.
+.TP
+.B diff
+Compare current sockets and firewall state against the most recent baseline (or \fB\-\-baseline\fR) and flag drift or escalated exposure.
+.SH OPTIONS
+.TP
+.B \-\-tcp
+(\fBscan\fR, \fBexposed\fR) Include TCP sockets only.
+.TP
+.B \-\-udp
+(\fBscan\fR, \fBexposed\fR) Include UDP sockets only.
+.TP
+.B \-\-no-loopback
+(\fBscan\fR) Hide loopback-only listeners.
+.TP
+.B \-\-no-multicast
+(\fBscan\fR) Hide multicast listeners.
+.TP
+.B \-\-label \fINAME\fR
+(\fBsnapshot\fR) Attach a human-readable label to the saved baseline.
+.TP
+.B \-\-baseline \fIFILE\fR
+(\fBdiff\fR) Compare against a specific baseline JSON file.
+.TP
+.B \-\-data-dir \fIDIR\fR
+(\fBsnapshot\fR, \fBdiff\fR) Override baseline storage directory.
+.TP
+.B \-\-json
+Emit machine-readable JSON output for any subcommand.
+.TP
+.B \-V, \-\-version
+Print PortAudit version and exit.
+.TP
+.B \-h, \-\-help
+Show help and exit.
+.SH ENVIRONMENT
+.TP
+.B NO_COLOR
+When set to any non-empty value, disables ANSI color output.
+.SH DIAGNOSIS CODES
+.TP
+.B HIGH_RISK_PORT_EXPOSED
+A sensitive port (e.g. FTP, Telnet, SMB, Redis, MySQL, PostgreSQL, Docker API, MongoDB) is effectively exposed.
+.TP
+.B HIGH_RISK_PORT_UNVERIFIED
+A sensitive port is listening on a network interface, but firewall rules require root privileges to inspect.
+.TP
+.B FIREWALL_INACTIVE
+No active \fBufw\fR, \fBfirewalld\fR, or \fBnftables\fR firewall was detected while network sockets are listening.
+.TP
+.B FIREWALL_UNCHECKED_PERMS
+Firewall backend requires \fBsudo\fR to inspect rules.
+.TP
+.B EXPOSED_NETWORK_PORTS
+Non-high-risk ports are allowed by firewall rules or default policy.
+.TP
+.B BASELINE_NEW_EXPOSED_PORT
+New exposed or unverified ports appeared since the baseline snapshot.
+.TP
+.B BASELINE_EXPOSURE_ESCALATED
+An existing port became more exposed since the baseline snapshot.
+.TP
+.B BASELINE_FIREWALL_DRIFT
+Firewall backend, status, or default incoming policy changed.
+.TP
+.B BASELINE_MATCH / HEALTHY
+No drift or high-risk exposure detected.
+.SH FILES
+.TP
+.I ~/.local/share/portaudit/baselines/baseline_*.json
+Saved JSON socket and firewall baseline snapshots.
+.SH EXAMPLES
+.TP
+Full effective exposure audit (run with sudo for root PIDs and firewall rules):
+.B sudo pau
+.TP
+Show only network-exposed or unverified ports:
+.B sudo pau exposed
+.TP
+Inspect parsed firewall rules:
+.B sudo pau firewall
+.TP
+Save baseline and later detect drift:
+.B sudo pau snapshot --label hardened
+.br
+.B sudo pau diff
+.SH EXIT STATUS
+.TP
+.B 0
+No critical exposure or drift detected.
+.TP
+.B 1
+Critical exposure, escalated drift, or socket query failure.
+.TP
+.B 2
+Invalid argument or missing baseline snapshot.
+.SH AUTHOR
+Mihailo Lesic. Licensed under the MIT License.
+.SH SEE ALSO
+.BR netwatch (1),
+.BR pdr (1),
+.BR dsl (1),
+.BR sdr (1),
+.BR ss (8),
+.BR ufw (8),
+.BR nft (8)
